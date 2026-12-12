@@ -1,0 +1,42 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: |
+            pom.xml
+            mcpets-velocity/pom.xml
+
+      - name: Build MCPets
+        run: mvn --batch-mode --no-transfer-progress package
+
+      - name: Build MCPets Velocity
+        working-directory: mcpets-velocity
+        run: mvn --batch-mode --no-transfer-progress package
+
+      - name: Upload JAR artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mcpets-jars
+          path: |
+            target/MCPets-*.jar
+            mcpets-velocity/target/MCPets-Velocity-*.jar
+          if-no-files-found: error
