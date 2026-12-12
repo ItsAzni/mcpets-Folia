@@ -1,0 +1,60 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module:
+          - name: mcpets
+            directory: .
+            java-version: '25'
+            artifact-path: target/MCPets-*.jar
+          - name: mcpets-velocity
+            directory: mcpets-velocity
+            java-version: '25'
+            artifact-path: mcpets-velocity/target/MCPets-Velocity-*.jar
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java ${{ matrix.module.java-version }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.module.java-version }}
+          cache: maven
+          cache-dependency-path: ${{ matrix.module.directory }}/pom.xml
+
+      - name: Build ${{ matrix.module.name }}
+        working-directory: ${{ matrix.module.directory }}
+        run: mvn --batch-mode --no-transfer-progress package
+
+      - name: Upload ${{ matrix.module.name }} artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.module.name }}-${{ github.sha }}
+          path: ${{ matrix.module.artifact-path }}
+          if-no-files-found: error
+
+      - name: Show build summary
+        if: always()
+        run: |
+          echo "Built ${{ matrix.module.name }} at ${{ matrix.module.directory }}/target/"
+          ls -la ${{ matrix.module.directory }}/target/*.jar 2>/dev/null || echo "No JAR found in target/"
